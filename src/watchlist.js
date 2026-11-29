@@ -1,10 +1,14 @@
-import {mkdir,open,readFile,writeFile,rename,unlink} from 'node:fs/promises';
+import {mkdir,open,readFile,writeFile,rename,unlink,stat} from 'node:fs/promises';
+import {hostname} from 'node:os';
+import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {evaluateMood} from './mood.js';
 import {buildCard} from './bot.js';
 import {validateQuote} from './provider.js';
 import {usWatchSlot} from './us-session.js';
 const DAY=86400000;
+const LOCK_MAX_AGE=15*60000;
+const pidAlive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e.code==='EPERM';}};
 const usSymbol=s=>typeof s==='string'&&/^[A-Z][A-Z0-9]{0,9}(?:[.-][AB])?$/.test(s);
 export function watchOptions(env=process.env,channels=new Set()) {
   if(env.STONKSBOT_WATCH_ENABLED!=='yes')return null;
@@ -20,8 +24,35 @@ export function watchOptions(env=process.env,channels=new Set()) {
 // miss an alert, but must never spam the channel on restart/retry.
 export class Watchlist {
   constructor({stateDir,channels,provider,send,removed={},closedDates=[],now=Date.now,mood={},onError=()=>{}}){Object.assign(this,{stateDir,channels,provider,send,removed,closedDates,now,mood,onError});this.queue=Promise.resolve();}
+  // The lock records who holds it. A lock is stale when its process is gone
+  // (same host) or it is older than LOCK_MAX_AGE; an unreadable lock is judged
+  // by file age. A live, recent holder is never taken over.
+  async acquire(lockPath){
+    const token=JSON.stringify({pid:process.pid,host:hostname(),at:this.now(),id:randomUUID()});
+    for(let attempt=0;attempt<2;attempt++){
+      try{const lock=await open(lockPath,'wx',0o600);try{await lock.writeFile(token);}catch(x){await unlink(lockPath).catch(()=>{});throw x;}finally{await lock.close();}return token;}
+      catch(e){
+        if(e.code!=='EEXIST'||attempt)throw e;
+        const seen=await readFile(lockPath,'utf8').catch(x=>{if(x.code==='ENOENT')return null;throw x;});
+        if(seen!==null){
+          if(!await this.lockStale(lockPath,seen))throw e;
+          // Re-read right before removal so a lock someone else just took is left alone.
+          if(await readFile(lockPath,'utf8').catch(()=>null)!==seen)throw e;
+          await unlink(lockPath).catch(x=>{if(x.code!=='ENOENT')throw x;});
+        }
+      }
+    }
+  }
+  async lockStale(lockPath,text){
+    let info=null;try{info=JSON.parse(text);}catch{}
+    if(info&&Number.isInteger(info.pid)&&Number.isFinite(info.at))return (info.host===hostname()&&!pidAlive(info.pid))||this.now()-info.at>LOCK_MAX_AGE;
+    return this.now()-(await stat(lockPath)).mtimeMs>LOCK_MAX_AGE;
+  }
+  async release(lockPath,token){
+    if(await readFile(lockPath,'utf8').catch(()=>null)===token)await unlink(lockPath).catch(()=>{});
+  }
   locked(fn){const result=this.queue.then(async()=>{
-    await mkdir(this.stateDir,{recursive:true,mode:0o700});const lockPath=join(this.stateDir,'watch.lock');const lock=await open(lockPath,'wx',0o600);
+    await mkdir(this.stateDir,{recursive:true,mode:0o700});const lockPath=join(this.stateDir,'watch.lock');const token=await this.acquire(lockPath);
     try{
       const path=join(this.stateDir,'state.json');let state={version:1,lastSlot:null,lastPoll:0,entries:[]};
       try{state=JSON.parse(await readFile(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw Error('Invalid watch state; no reset.');}
@@ -30,7 +61,7 @@ export class Watchlist {
       state.entries=state.entries.filter(e=>this.channels.has(e.channel)&&this.now()-e.lastMentionAt<30*DAY&&!this.removed[e.channel]?.includes(e.symbol));
       const save=async()=>{await writeFile(path+'.tmp',JSON.stringify(state),{mode:0o600});await rename(path+'.tmp',path);};
       return await fn(state,save);
-    }finally{await lock.close();await unlink(lockPath);}
+    }finally{await this.release(lockPath,token);}
   });this.queue=result.catch(()=>{});return result;}
   observe(channel,quote){return this.locked(async(state,save)=>{
     const now=this.now();if(!this.channels.has(channel)||!validUS(quote)||this.removed[channel]?.includes(quote.symbol)){await save();return;}

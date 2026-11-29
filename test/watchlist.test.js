@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,access,utimes} from 'node:fs/promises';
+import {hostname} from 'node:os';
+import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Watchlist,watchOptions} from '../src/watchlist.js';
@@ -55,8 +57,37 @@ test('send failure is persisted before Slack; restart cannot retry an ambiguous 
 });
 test('corrupt state, active lock and clock rollback fail closed without network',async()=>{
  const r=await rig();await r.watch.observe('C1',q(start));
- await writeFile(join(r.args.stateDir,'watch.lock'),'');await assert.rejects(r.watch.tick());assert.equal(r.calls(),0);
+ await writeFile(join(r.args.stateDir,'watch.lock'),'');await utimes(join(r.args.stateDir,'watch.lock'),new Date(start),new Date(start));await assert.rejects(r.watch.tick());assert.equal(r.calls(),0);
  const dir=await mkdtemp(join(tmpdir(),'watch-corrupt-'));await writeFile(join(dir,'state.json'),'{}');await assert.rejects(new Watchlist({...r.args,stateDir:dir}).tick());
+});
+const deadPid=()=>{const c=spawnSync(process.execPath,['-e','']);return c.pid;};
+const lockFile=r=>join(r.args.stateDir,'watch.lock');
+const exists=p=>access(p).then(()=>true,()=>false);
+test('stale watch lock from a killed process (dead pid) is taken over; state survives',async()=>{
+ const r=await rig();await r.watch.observe('C1',q(start));
+ await writeFile(lockFile(r),JSON.stringify({pid:deadPid(),host:hostname(),at:start}));
+ await r.watch.observe('C1',q(start,100,'MSFT'));await r.watch.tick();
+ assert.equal((await r.state()).entries.length,2);assert.equal(await exists(lockFile(r)),false);
+});
+test('watch lock older than the age limit is taken over even if its pid looks alive; empty old lock too',async()=>{
+ const r=await rig();
+ await writeFile(lockFile(r),JSON.stringify({pid:process.pid,host:'other-host',at:start-16*60000}));
+ await r.watch.observe('C1',q(start));assert.equal((await r.state()).entries.length,1);
+ await writeFile(lockFile(r),'');const old=new Date(start-3600000);await utimes(lockFile(r),old,old);
+ await r.watch.observe('C1',q(start,100,'MSFT'));assert.equal((await r.state()).entries.length,2);
+});
+test('live holder keeps mutual exclusion: fresh lock is neither taken over nor removed',async()=>{
+ const r=await rig();await r.watch.observe('C1',q(start));
+ for(const body of [JSON.stringify({pid:process.pid,host:hostname(),at:start-60000}),JSON.stringify({pid:deadPid(),host:'other-host',at:start-60000})]){
+  await writeFile(lockFile(r),body);
+  await assert.rejects(r.watch.observe('C1',q(start,100,'MSFT')));await assert.rejects(r.watch.tick());
+  assert.equal(await readFile(lockFile(r),'utf8'),body);assert.equal(r.calls(),0);
+ }
+});
+test('a holder never deletes a lock that was taken over by someone else',async()=>{
+ const r=await rig();const other=JSON.stringify({pid:process.pid,host:hostname(),at:start,token:'other'});
+ await r.watch.locked(async()=>{await writeFile(lockFile(r),other);});
+ assert.equal(await readFile(lockFile(r),'utf8'),other);
 });
 test('new mentions hook gets resolved US quote after reply; bot events never learn; hook failure preserves reply',async()=>{
  let observed=0,sent=0;const h=createHandler({provider:{lookup:async()=>q(start)},now:()=>start,send:async()=>{sent++;},observe:async(c,v)=>{assert.equal(c,'C1');assert.equal(v.symbol,'AAPL');observed++;throw Error('disk');}});

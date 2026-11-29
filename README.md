@@ -803,7 +803,9 @@ Private state is under `$STONKSBOT_STATE_DIR/watchlist/` (directory0700,
 files0600), with atomic replacement, a cross-process lock and serialized operations.
 Do not run multiple bot processes against the same state root. Invalid/corrupt
 state, clock rollback or a lock error fails closed without an automatic reset.
-Stop all processes and inspect a stale lock before removing it manually.
+`watch.lock` records the holder's pid, host and time. A lock left by a killed process
+(pid gone on the same host) or older than 15 minutes is taken over automatically; a
+live, recent holder is never taken over.
 Send attempts are saved **before** calling Slack: an ambiguous send failure may
 lose an alert, but will not be blindly retried and spam a channel. At-most-once,
 not guaranteed delivery. No message body/user ID is stored, only symbol/channel,
