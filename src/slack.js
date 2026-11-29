@@ -1,3 +1,4 @@
+import {Watchlist,watchOptions} from './watchlist.js';
 import { loadNameIndex } from './name-lookup.js';
 import { reactionOptions, slackReactor } from './reactions.js';
 import { slackSender } from './slack-send.js';
@@ -11,7 +12,10 @@ const provider = await startupProvider();
 if (!process.env.SLACK_BOT_TOKEN || !process.env.SLACK_APP_TOKEN) throw new Error('Slack bot and Socket Mode app tokens are required.');
 const channels = allowedChannels(process.env.SLACK_CHANNEL_IDS);
 const app = new App({ token: process.env.SLACK_BOT_TOKEN, appToken: process.env.SLACK_APP_TOKEN, socketMode: true });
+const watchConfig=watchOptions(process.env,channels);
+const watch=watchConfig?new Watchlist({...watchConfig,provider,send:slackSender(app.client),mood:moodOptions(),onError:()=>console.error('Watchlist processing failed; no raw payload logged.')}):null;
 const handler = createHandler({
+  observe: watch ? (channel,quote)=>watch.observe(channel,quote) : undefined,
   provider,
   nameIndex: await loadNameIndex(process.env.STONKSBOT_HELSINKI_SYMBOLS_FILE),
   mood: moodOptions(),
@@ -27,3 +31,10 @@ const failedJoins = await joinAllowedPublicChannels(app.client, channels);
 if (failedJoins.length) console.error(`Could not auto-join configured channel(s): ${failedJoins.join(', ')}. Check channels:join scope, reinstall app, or invite bot manually. Private channels require invitation. No automatic retry.`);
 await app.start();
 console.log('Stonksbot connected with explicitly configured provider and channel allowlist.');
+
+// Local timer only. No provider calls outside a due regular-session slot.
+if(watch){
+  const tick=()=>watch.tick().catch(()=>console.error('Watchlist state unavailable; no automatic reset or lock removal.'));
+  void tick();
+  const timer=setInterval(()=>void tick(),60000);timer.unref();
+}

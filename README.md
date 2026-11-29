@@ -749,3 +749,70 @@ Every seed row is unverified, never a substitute for live EODHD catalog metadata
 No top500/ranking claim. See data/README-xetra.md for source, dates, importer,
 filters and unclear reuse terms. A cold first quote still needs live catalog
 validation. No real keys or live quote endpoints used during development.
+
+
+## Optional US mention watchlist (disabled by default)
+
+`STONKSBOT_WATCH_ENABLED=no` is the default. Merely updating the code does not
+start a watchlist. Enabling it creates recurring outbound Finnhub requests,
+optional Alpha Vantage history requests and proactive Slack posts. Watched symbols
+are disclosed to the configured providers and consume the **same persistent
+quotas** as interactive requests. Keep the existing personal-use/sole-user audience
+restrictions. No paid plan, new service or automatic deployment is introduced.
+
+After explicit enablement, the bot starts empty and learns successfully resolved
+Finnhub US/USD symbols from new human queries in `SLACK_CHANNEL_IDS`.
+This includes supported company-name queries resolved by the existing handler.
+It does not learn bot messages, fixtures, failed quotes or European symbols.
+Off-hours queries can add a symbol, but old prices never cause a scheduled alert.
+No Slack-history crawl or provider-cache backfill: existing provider caches have
+no asking channel or reliable last-mention date. Each allowed channel keeps up
+to10 symbols; additional symbols are ignored until a slot expires or is removed.
+Symbols expire30 days after their last successful query, not after their last poll.
+Repeated mentions refresh that date. No ticker/channel data is committed to Git.
+
+An in-process timer checks locally each minute. **Provider polling is at most once
+every two hours**, only during the US core session, starting five minutes after
+9:30am New York time. With uninterrupted uptime the slots are9:35,11:35,13:35,
+15:35 ET; startup/missed slots may shift actual times later. No catch-up polling.
+NYSE holidays/early closes for2026–2028 are bundled from
+https://www.nyse.com/trade/hours-calendars/ and use `America/New_York` for DST.
+Unknown calendar years fail closed. Maintain this table before2029. For exceptional
+closures set `STONKSBOT_WATCH_CLOSED_DATES=YYYY-MM-DD,...` and restart. There is
+no live exchange-status feed; unscheduled closures/halts cannot be guaranteed,
+so quote age/current New York date are independently checked before an alert.
+
+Only a newly triggered existing "It's over" or "We're back" state posts, in the
+channel that asked. Same existing rolling7-session/3x rule and5% short/flat-history
+fallback, not new price targets. The initial mention establishes a silent baseline.
+Same-state repeats stay silent across polls, sessions and restarts. A neutral move
+re-arms only below80% of the trigger; an opposite mood can alert immediately at
+the next poll. No mood, stale/future data or provider failure means no post.
+There are no DMs, mentions, hourly summaries or after-hours posts. Alert cards reuse
+the existing price/mood text; no extra chart upload is made by the watchlist.
+
+One lookup is made per unique US symbol per tick even when several channels track
+it. Explicit `.US` routing prevents watch polling from probing EODHD. Finnhub name
+lookups and optional Alpha history retain their existing cache/quota guards.
+A typical session is at most4 quote lookups per symbol plus cache-miss name/history
+calls; a large union across channels or interactive use can exhaust limits.
+Quota failures remain silent and wait until the next two-hour opportunity, never
+burst retries. No new history provider calls if the history adapter is not enabled.
+
+Private state is under `$STONKSBOT_STATE_DIR/watchlist/` (directory0700,
+files0600), with atomic replacement, a cross-process lock and serialized operations.
+Do not run multiple bot processes against the same state root. Invalid/corrupt
+state, clock rollback or a lock error fails closed without an automatic reset.
+Stop all processes and inspect a stale lock before removing it manually.
+Send attempts are saved **before** calling Slack: an ambiguous send failure may
+lose an alert, but will not be blindly retried and spam a channel. At-most-once,
+not guaranteed delivery. No message body/user ID is stored, only symbol/channel,
+last successful mention, last mood, and polling state.
+
+To remove and keep a symbol out, set private
+`STONKSBOT_WATCH_REMOVED={"C_EXAMPLE":["AAPL"]}` using real allowed channel IDs,
+and restart. Matching entries are pruned and further mentions cannot re-add them
+until removed from that exclusion config. Removing a channel from the main
+allowlist also prunes its watches. Disabling the feature stops learning, polling
+and posts while retaining state for later; delete the private watchlist directory
+while stopped to intentionally start empty again.

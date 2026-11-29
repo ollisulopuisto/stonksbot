@@ -8,7 +8,10 @@
 - Mood follow-up: on-demand card labels compare same-provider session return
   with mean absolute daily returns over 7 preceding trading sessions, default 3x,
   configurable 5..7 sessions / 2..3x, fixed 5% fallback for short/flat history.
-  No background alerts or message emoji reactions. PR awaiting owner merge go.
+  On-demand labels/reactions shipped. Optional US mention watchlist is now a PR:
+  starts empty, learns per-channel, cap10/expiry30days, polls every2h only during
+  US core session and posts mood edges only. Disabled by default; no deploy/merge
+  without owner yes. Live Slack/provider verification remains deployment work.
 - Add live Slack UI verification, exchange/timezone-aware stale rules, delivery
   retry state and persistence before claiming production readiness.
 

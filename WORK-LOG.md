@@ -415,3 +415,23 @@ Reviewer note fix: Finnhub search is fuzzy. Failing-first BMWYY-result test
 failed, now only exact case-insensitive US-scoped symbol presence blocks fallback.
 Malformed/missing symbols or count/list mismatch fail closed.159tests pass.
 Explicit .US repeat-call optimization deferred to avoid unrelated cache changes.
+
+
+US mention watchlist: checked current main39b85f4, open PRs(empty), branches and
+recent merges before implementation; no existing scheduler/watchlist. New hook
+learns resolved US quote after successful normal reply, no extra learning fetch.
+Failing-first handler integration test failed0vs1observe calls on old handler;
+fixed plus13 focused watch tests,172 total green, audit0, offline demo green.
+Own adversarial review ran: traced normal handler/name resolver/dedup into learning;
+Finnhub/Alpha state quotas through history/router; explicit.US never European
+fallback; per-channel watch and persistent edge through expiry/exclusions/timer/
+restart/failed send. Found off-hours queries were excluded by freshness-based
+learning, fixed to learn valid US symbol but retain freshness gating at poll.
+Added malformed quote, cross-channel prune, parallel tick and low-neutral rearm
+coverage. Calendar uses published NYSE2026–2028, early closes and New York DST,
+unknown years fail closed, emergency closure override. No external status feed.
+State corruption/lock/clock rollback fail closed; send attempt persisted first,
+so ambiguous Slack failure can miss an alert, never blind duplicate retry.
+No chart/layout changes, existing card reused without watch chart uploads. No
+live quote/Slack calls, keys, deploy or merge. PR disabled by default. README/env
+warn recurring requests, personal audience, shared quotas before enabling.

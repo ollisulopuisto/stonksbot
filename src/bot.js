@@ -49,7 +49,7 @@ export function replyOptions(env = process.env) {
  if(!['channel','thread'].includes(replyMode)) throw Error('STONKSBOT_REPLY_MODE must be channel or thread.');
  return {replyMode};
 }
-export function createHandler({ provider, send, now = Date.now, onError = () => {}, mood = {}, replyMode = 'channel', react = async () => {}, reactionNames = {over:'over',back:'back'}, nameIndex = null }) {
+export function createHandler({ provider, send, now = Date.now, onError = () => {}, mood = {}, replyMode = 'channel', react = async () => {}, reactionNames = {over:'over',back:'back'}, nameIndex = null, observe = async () => {} }) {
  replyOptions({STONKSBOT_REPLY_MODE:replyMode});
   const delivered = new Map();
   const reacted = new Map();
@@ -114,6 +114,7 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
         const chart=chartForRange(quote,range,now());
         if(chart.notice){card.text+=' · '+chart.notice;card.blocks.push({type:'context',elements:[{type:'plain_text',text:chart.notice}]});}
         await send({ channel: event.channel, ...(replyMode === 'thread' ? { thread_ts: /^\d+\.\d+$/.test(event.thread_ts ?? '') ? event.thread_ts : event.ts } : {}), symbol, card, chartTitle: (chart.label??range)+' · '+(quote.historyKind === 'daily-close' ? `${quote.symbol} ${quote.priceKind === 'delayed-quote' ? 'EODHD' : 'Alpha Vantage'} daily closes, not live${quote.priceKind === 'us-quote' ? '; quote: Finnhub' : ''}` : quote.fixture ? `${quote.symbol} DEMO fixture history` : `${quote.symbol} daily close history`), png: chart.points.length >= 2 ? chartPng(chart.points,640,320,{ ...quote, range:chart.label??range, historyKind: quote.historyKind }) : null });
+        try { await observe(event.channel, quote); } catch { onError(Error('Watchlist learning failed; normal reply delivered.')); }
         delivered.set(symbolKey, now() + 10 * 60_000);
       }
       delivered.set(key, now() + 10 * 60_000);
