@@ -57,7 +57,7 @@ test('send failure is persisted before Slack; restart cannot retry an ambiguous 
 });
 test('corrupt state, active lock and clock rollback fail closed without network',async()=>{
  const r=await rig();await r.watch.observe('C1',q(start));
- await writeFile(join(r.args.stateDir,'watch.lock'),'');await assert.rejects(r.watch.tick());assert.equal(r.calls(),0);
+ await writeFile(join(r.args.stateDir,'watch.lock'),'');await utimes(join(r.args.stateDir,'watch.lock'),new Date(start),new Date(start));await assert.rejects(r.watch.tick());assert.equal(r.calls(),0);
  const dir=await mkdtemp(join(tmpdir(),'watch-corrupt-'));await writeFile(join(dir,'state.json'),'{}');await assert.rejects(new Watchlist({...r.args,stateDir:dir}).tick());
 });
 const deadPid=()=>{const c=spawnSync(process.execPath,['-e','']);return c.pid;};

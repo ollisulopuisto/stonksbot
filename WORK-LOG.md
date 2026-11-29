@@ -435,3 +435,7 @@ so ambiguous Slack failure can miss an alert, never blind duplicate retry.
 No chart/layout changes, existing card reused without watch chart uploads. No
 live quote/Slack calls, keys, deploy or merge. PR disabled by default. README/env
 warn recurring requests, personal audience, shared quotas before enabling.
+
+## 2026-11-29
+
+watch.lock now records pid, host and time; stale locks (dead pid on same host, or older than 15 min) are taken over. Holder only removes its own lock. Residual: two processes racing to reclaim the same stale lock in the same instant could both proceed; README already says not to run several processes on one state root.
