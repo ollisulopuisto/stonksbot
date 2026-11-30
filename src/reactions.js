@@ -8,6 +8,12 @@ export function slackReactor(client) {
   try {
    const result=await client.reactions.add({channel,timestamp,name});
    if(result?.ok===false&&result.error!=='already_reacted')throw Error('Slack reaction unavailable.');
-  }catch(error){if(error?.data?.error!=='already_reacted')throw Error('Slack reaction unavailable; check reactions:write and custom emoji names.');}
+  }catch(error){
+   const code=error?.data?.error;
+   if(code==='already_reacted')return;
+   const safe=/^[a-z_]{3,40}$/.test(code??'')?code:'unknown';
+   const failure=Error(`Slack reaction unavailable (${safe}); check reactions:write, bot channel membership and custom emoji names.`);
+   failure.slackCode=safe;throw failure;
+  }
  };
 }

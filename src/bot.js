@@ -2,7 +2,7 @@ import {marketSession} from './eodhd-symbols.js';
 import { requestedRange,chartForRange } from './chart-ranges.js';
 import { resolveName } from './name-lookup.js';
 import { chartPng } from './chart.js';
-import { questionSymbols } from './questions.js';
+import { questionSymbols, moveQuestionSymbols } from './questions.js';
 import { validateQuote } from './provider.js';
 import { evaluateMood, oldDailyDate } from './mood.js';
 
@@ -18,6 +18,10 @@ export function moodQuestionTickers(text = '') {
   const questions = questionSymbols(plain);
   return extractTickers(text).filter(symbol => questions.has(symbol));
 }
+export function moveQuestionTickers(text = '') {
+  const questions = moveQuestionSymbols(plainMessage(text));
+  return extractTickers(text).filter(symbol => questions.has(symbol));
+}
 export function relativeAge(asOf, now) {
   const age=now-Date.parse(asOf);
   if(age < -60000)return 'INVALID TIME';
@@ -27,7 +31,7 @@ export function relativeAge(asOf, now) {
   if(minutes<1440)return `updated ${Math.floor(minutes/60)} h ago`;
   return `updated ${Math.floor(minutes/1440)} d ago`;
 }
-export function buildCard(quote, now = Date.now(), mood = {}, question = false) {
+export function buildCard(quote, now = Date.now(), mood = {}, question = false, moveQuestion = false) {
   validateQuote(quote);
   const age=now-Date.parse(quote.asOf), daily=quote.priceKind==='daily-close';
   const delayed=quote.priceKind==='delayed-quote';
@@ -38,8 +42,13 @@ export function buildCard(quote, now = Date.now(), mood = {}, question = false) 
   const result=quote.fixture?null:evaluateMood(quote,now,mood);
   // Unknown mood is silence, not a warning or a fabricated answer.
   const answer=result?.basis!=='unavailable'?(result?.label || (question?'no trigger':null)):null;
+  let moveText='';
+  if(moveQuestion&&!quote.fixture){
+    const pct=result&&result.basis!=='unavailable'?result.changePercent:(Number.isFinite(quote.previousClose)&&quote.previousClose>0?(quote.price/quote.previousClose-1)*100:null);
+    moveText=Number.isFinite(pct)?` · ${pct>=0?'+':''}${pct.toFixed(2)}% ${daily?'daily close move':'today'}`:' · move unavailable';
+  }
   const label=quote.name && quote.name !== quote.symbol ? `${quote.name.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120)} ($${quote.symbol})` : quote.symbol;
-  const text=`${label}${quote.exchange?` · ${quote.exchange==='XETR'?'Xetra':quote.exchange==='XHEL'?'Helsinki':quote.exchange} (${quote.exchange})`:''}: ${quote.price.toFixed(2)} ${quote.currency}. ${ageText}${status?` · ${status}`:''}${answer?` · ${answer}`:''}`;
+  const text=`${label}${quote.exchange?` · ${quote.exchange==='XETR'?'Xetra':quote.exchange==='XHEL'?'Helsinki':quote.exchange} (${quote.exchange})`:''}: ${quote.price.toFixed(2)} ${quote.currency}. ${ageText}${status?` · ${status}`:''}${moveText}${answer?` · ${answer}`:''}`;
   const fallback=text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
   return {text:fallback,blocks:[{type:'section',text:{type:'plain_text',text,emoji:false}}]};
 }
@@ -60,6 +69,7 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
     const range=requestedRange(event.text);
     let symbols = extractTickers(event.text);
     const questions = new Set(moodQuestionTickers(event.text));
+    const moves = new Set(moveQuestionTickers(event.text));
     const matchedNames=new Map();
     const notices=[];
     const key = `${event.channel}:${event.ts}`;
@@ -108,9 +118,9 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
         const reactionKey=`${key}:${reaction}`;
         if(symbols.length === 1 && notices.length === 0 && reaction && !reacted.has(reactionKey)) {
           try { await react({channel:event.channel,timestamp:event.ts,name:reaction});reacted.set(reactionKey,now()+10*60_000);if(reacted.size>500)reacted.delete(reacted.keys().next().value); }
-          catch { onError(Error('Slack reaction failed; card posting continues.')); }
+          catch(error) { onError(Error(`Slack reaction failed (${error?.slackCode??'unknown'}); card posting continues.`)); }
         }
-        const card = buildCard(quote, now(), mood, questions.has(symbol));
+        const card = buildCard(quote, now(), mood, questions.has(symbol), moves.has(symbol));
         const chart=chartForRange(quote,range,now());
         if(chart.notice){card.text+=' · '+chart.notice;card.blocks.push({type:'context',elements:[{type:'plain_text',text:chart.notice}]});}
         await send({ channel: event.channel, ...(replyMode === 'thread' ? { thread_ts: /^\d+\.\d+$/.test(event.thread_ts ?? '') ? event.thread_ts : event.ts } : {}), symbol, card, chartTitle: (chart.label??range)+' · '+(quote.historyKind === 'daily-close' ? `${quote.symbol} ${quote.priceKind === 'delayed-quote' ? 'EODHD' : 'Alpha Vantage'} daily closes, not live${quote.priceKind === 'us-quote' ? '; quote: Finnhub' : ''}` : quote.fixture ? `${quote.symbol} DEMO fixture history` : `${quote.symbol} daily close history`), png: chart.points.length >= 2 ? chartPng(chart.points,640,320,{ ...quote, range:chart.label??range, historyKind: quote.historyKind }) : null });
