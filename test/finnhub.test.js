@@ -23,7 +23,8 @@ test('US quote uses header auth, restart cache and honest no-chart card',async t
  assert.match(buildCard(quote,now).text,/AAPL: 250.12 USD.*updated just now/);
  const sent=[];await createHandler({provider,now:()=>now,send:async p=>sent.push(p)})({channel:'C123',ts:'123.4',text:'$AAPL'});
  assert.equal(sent.length,1);assert.equal(sent[0].png,null);assert.doesNotMatch(JSON.stringify(sent[0].card),/No history chart/);
- assert.match(buildCard(quote,now+3600000).text,/STALE/);
+ assert.doesNotMatch(buildCard(quote,now+3600000).text,/STALE/); // Saturday: exchange closed
+ assert.match(buildCard(quote,Date.parse('2026-11-30T17:00:00Z')).text,/STALE/); // Monday session
 });
 test('only explicitly configured US USD symbols; no international currency guessing',async t=>{
  const {provider,calls}=await setup(t);assert.equal(await provider.lookup('NOKIA.HE'),null);assert.equal(calls.length,0);
