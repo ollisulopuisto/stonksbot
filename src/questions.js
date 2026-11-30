@@ -27,3 +27,26 @@ export function questionSymbols(plain) {
   }
   return symbols;
 }
+
+// Flexible "how much has $X moved today" intent. Token based, cashtag required,
+// one interrogative plus one movement word per sentence. Not a prediction parser.
+const moveAsk = /\b(?:how\s+much|how\s+far|how\s+many\s+(?:percent|%|points)|what(?:'s|\s+is|\s+was)\s+the\s+(?:move|change)|has|have|did|is|paljonko|kuinka\s+paljon|miten\s+paljon|montako\s+prosenttia|mik(?:ä|a)\s+on)\b/iu;
+const moveVerb = /\b(?:moved?|moving|up|down|changed?|gain(?:ed)?|lost|lose|rise|risen|fall|fallen|drop(?:ped)?|jump(?:ed)?|climb(?:ed)?|gone\s+(?:up|down)|move|liikkunut|liikkunu|liikahtanut|noussut|laskenut|muuttunut|pudonnut|romahtanut|hypännyt|(?:on\s+)?(?:muutos|liike))\b/iu;
+const moveHow = /\b(?:how\s+much|how\s+far|how\s+many|what(?:'s|\s+is|\s+was)\s+the\s+(?:move|change)|paljonko|kuinka\s+paljon|miten\s+paljon|montako\s+prosenttia|mik(?:ä|a)\s+on)\b/iu;
+// A cashtag plus today / tänään in the same sentence also asks for the day's move.
+const todayWord = /(?:^|[^\p{L}])(?:today|tänään|tanaan)(?![\p{L}])/iu;
+export function moveQuestionSymbols(plain) {
+  const symbols = new Set();
+  for (const sentence of plain.split(/[?!;\n]+|\.(?=\s|$)/u)) {
+    const found = [...sentence.matchAll(new RegExp(ticker, 'giu'))];
+    if (!found.length) continue;
+    const rest = found.reduce((text, m) => text.replace(m[0], ' '), sentence);
+    if (todayWord.test(rest) && rest.split(/\s+/).filter(Boolean).length <= 14) {
+      for (const m of found) symbols.add(m[1].toUpperCase());
+      continue;
+    }
+    if (found.length === 1 && moveHow.test(rest) && moveVerb.test(rest) && moveAsk.test(rest) && rest.split(/\s+/).filter(Boolean).length <= 14)
+      symbols.add(found[0][1].toUpperCase());
+  }
+  return symbols;
+}

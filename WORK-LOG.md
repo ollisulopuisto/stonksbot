@@ -439,3 +439,22 @@ warn recurring requests, personal audience, shared quotas before enabling.
 ## 2026-11-29
 
 watch.lock now records pid, host and time; stale locks (dead pid on same host, or older than 15 min) are taken over. Holder only removes its own lock. Residual: two processes racing to reclaim the same stale lock in the same instant could both proceed; README already says not to run several processes on one state root.
+
+## 2026-11-30
+
+Issues #20 and #23. Flexible move questions: token-based intent (cashtag plus
+how-much word plus movement word, English and Finnish, one short sentence)
+adds the day's move to the card from the quote already fetched; no new API
+call. Reaction failures now log Slack's error code (lowercase letters and
+underscore only, otherwise "unknown") so a missing scope, missing channel
+membership or bad emoji name is distinguishable; no raw payload or token is
+logged. 200 tests, npm audit clean, demo run. No live Slack or market calls,
+no deploy, no merge.
+
+Issue #22: same channel, symbol and range within STONKSBOT_REPEAT_WINDOW_MINUTES
+(default 15, 0 = off) is skipped silently with no lookup, card or chart; the
+over/back reaction still goes on. Mood and move questions always post. Fixture
+quotes are never remembered. Issue #23 extension: a cashtag plus today or
+tänään in one short sentence is also a move question (owner decision 17:13; no
+ETF-theme triggers, so #21 is not planned). 213 tests, audit clean. No live
+calls, no deploy, no merge.
