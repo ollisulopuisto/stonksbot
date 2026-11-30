@@ -458,3 +458,13 @@ quotes are never remembered. Issue #23 extension: a cashtag plus today or
 tänään in one short sentence is also a move question (owner decision 17:13; no
 ETF-theme triggers, so #21 is not planned). 213 tests, audit clean. No live
 calls, no deploy, no merge.
+
+Release pipeline (owner approved both a tarball Release and a GHCR image,
+17:24). New release job in test.yml runs only on push to main after tests, with
+contents and packages write: reads the calver from package.json (4 digit groups
+YY.MM.DD.N, otherwise fails), stops if the tag exists, builds a git archive
+tarball, builds and pushes the image to GHCR, then creates the GitHub Release.
+Pull requests build the image and load src/bot.js inside it, without pushing.
+package.json and lock version 0.1.0 to 26.11.30.1. Public repo, so Actions and
+GHCR are free. Release job itself only runs on main: first real run is the
+merge of this PR. No deploy, no secrets in the image.

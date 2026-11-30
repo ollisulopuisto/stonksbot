@@ -82,6 +82,22 @@ purchase was tested. The chart is not a trading chart. No portfolio, alerts,
 exchange resolution or live price promise in v1.
 
 
+## Releases and image
+
+Every push to main that passes the tests and carries a new calver version in
+package.json (`YY.MM.DD.N`, bump it in the PR that should ship) publishes:
+
+- a GitHub Release `vYY.MM.DD.N` with `stonksbot-YY.MM.DD.N.tar.gz` (src, data,
+  fixtures, package files, README, Dockerfile): unpack, `npm ci --omit=dev`,
+  `node src/slack.js`;
+- the image `ghcr.io/ollisulopuisto/stonksbot:YY.MM.DD.N` and `:latest`
+  (Node 22, runs as the `node` user, no keys inside).
+
+An existing tag means the version was already released and nothing is
+published. Keys and tokens are environment variables at run time; mount a
+writable volume and point STONKSBOT_STATE_DIR at it. Publishing is not a
+deployment: nothing is installed anywhere by CI.
+
 ## Install for personal-only Slack use (Finnhub US quotes)
 
 No deploy or account connection is performed by this PR. Use Node 22+ under an

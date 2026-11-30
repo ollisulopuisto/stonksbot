@@ -1,0 +1,9 @@
+node_modules
+demo-output
+.git
+.github
+.env
+*.log
+.stonksbot-state
+test
+scripts
