@@ -22,6 +22,7 @@ const handler = createHandler({
   ...reactionOptions(),
   react: slackReactor(app.client),
   ...replyOptions(),
+  repeatWindowMs: Number(process.env.STONKSBOT_REPEAT_WINDOW_MINUTES ?? 15) * 60_000,
   onError: error => console.error(/^Slack reaction failed \([a-z_]+\);/.test(error?.message??'')?error.message:'Quote handling failed; no raw provider payload logged.'),
   send: slackSender(app.client),
 });

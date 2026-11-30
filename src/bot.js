@@ -58,11 +58,12 @@ export function replyOptions(env = process.env) {
  if(!['channel','thread'].includes(replyMode)) throw Error('STONKSBOT_REPLY_MODE must be channel or thread.');
  return {replyMode};
 }
-export function createHandler({ provider, send, now = Date.now, onError = () => {}, mood = {}, replyMode = 'channel', react = async () => {}, reactionNames = {over:'over',back:'back'}, nameIndex = null, observe = async () => {} }) {
+export function createHandler({ provider, send, now = Date.now, onError = () => {}, mood = {}, replyMode = 'channel', react = async () => {}, reactionNames = {over:'over',back:'back'}, nameIndex = null, observe = async () => {}, repeatWindowMs = 0 }) {
  replyOptions({STONKSBOT_REPLY_MODE:replyMode});
   const delivered = new Map();
   const reacted = new Map();
   const inFlight = new Set();
+  const recent = new Map(); // channel:symbol:range -> {until, reaction}
   let active = 0;
   return async event => {
     if (!event || event.bot_id || event.subtype || !/^[A-Z0-9]+$/.test(event.channel ?? '') || !/^\d+\.\d+$/.test(event.ts ?? '')) return;
@@ -74,6 +75,7 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
     const notices=[];
     const key = `${event.channel}:${event.ts}`;
     const time = now();
+    for(const [k,v] of recent)if(v.until<=time)recent.delete(k);
     for(const [k,until] of reacted)if(until<=time)reacted.delete(k);
     for (const [k, until] of delivered) if (until <= time) delivered.delete(k);
     if (delivered.has(key) || inFlight.has(key) || active >= 4) return;
@@ -104,6 +106,17 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
       for (const symbol of symbols) {
         const symbolKey = `${key}:${symbol}`;
         if (delivered.has(symbolKey)) continue;
+        const repeatKey=`${event.channel}:${symbol}:${range??''}`;
+        const repeat=repeatWindowMs>0&&!questions.has(symbol)&&!moves.has(symbol)?recent.get(repeatKey):null;
+        if(repeat){
+          // Same symbol and range was just posted here: no lookup, card or chart; keep the reaction.
+          const reactionKey=`${key}:${repeat.reaction}`;
+          if(symbols.length===1&&notices.length===0&&repeat.reaction&&!reacted.has(reactionKey)){
+            try{await react({channel:event.channel,timestamp:event.ts,name:repeat.reaction});reacted.set(reactionKey,now()+10*60_000);}
+            catch(error){onError(Error(`Slack reaction failed (${error?.slackCode??'unknown'}); card posting continues.`));}
+          }
+          delivered.set(symbolKey,now()+10*60_000);continue;
+        }
         let quote = await provider.lookup(symbol,{range});
         if(quote&&matchedNames.has(symbol))quote={...quote,name:matchedNames.get(symbol)};
         if (!quote) continue;
@@ -126,6 +139,8 @@ export function createHandler({ provider, send, now = Date.now, onError = () => 
         await send({ channel: event.channel, ...(replyMode === 'thread' ? { thread_ts: /^\d+\.\d+$/.test(event.thread_ts ?? '') ? event.thread_ts : event.ts } : {}), symbol, card, chartTitle: (chart.label??range)+' · '+(quote.historyKind === 'daily-close' ? `${quote.symbol} ${quote.priceKind === 'delayed-quote' ? 'EODHD' : 'Alpha Vantage'} daily closes, not live${quote.priceKind === 'us-quote' ? '; quote: Finnhub' : ''}` : quote.fixture ? `${quote.symbol} DEMO fixture history` : `${quote.symbol} daily close history`), png: chart.points.length >= 2 ? chartPng(chart.points,640,320,{ ...quote, range:chart.label??range, historyKind: quote.historyKind }) : null });
         try { await observe(event.channel, quote); } catch { onError(Error('Watchlist learning failed; normal reply delivered.')); }
         delivered.set(symbolKey, now() + 10 * 60_000);
+        if(repeatWindowMs>0&&!quote.fixture)recent.set(repeatKey,{until:now()+repeatWindowMs,reaction});
+        if(recent.size>500)recent.delete(recent.keys().next().value);
       }
       delivered.set(key, now() + 10 * 60_000);
       if (delivered.size > 500) delivered.delete(delivered.keys().next().value);

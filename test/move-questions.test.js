@@ -8,15 +8,16 @@ const yes=[
  'hey how much has $NVDA changed today please?','how many percent has $NVDA moved','how much has $NVDA risen today?',
  'paljonko $NVDA on liikkunut tänään?','kuinka paljon $NVDA on noussut tänään?','kuinka paljon $NVDA on laskenut?',
  'miten paljon $NVDA on liikkunut?','montako prosenttia $NVDA on noussut tänään?','paljonko $NVDA on muuttunut?',
- 'hei, paljonko $NVDA on pudonnut tänään?','kuinka paljon $NVDA on liikkunut nyt','PALJONKO $NVDA ON LIIKKUNUT TÄNÄÄN?',
+ 'hei, paljonko $NVDA on pudonnut tänään?','$NVDA today','$NVDA tänään','$NVDA tänään?','what about $NVDA today','mites $NVDA tänään','tell me $NVDA today please','$NVDA, tänään kiitos','kuinka paljon $NVDA on liikkunut nyt','PALJONKO $NVDA ON LIIKKUNUT TÄNÄÄN?',
 ];
 for(const t of yes) test(`move question: ${t}`,()=>assert.deepEqual(moveQuestionTickers(t),['NVDA']));
 test('ordinary chat, prices, code, URLs and multi-ticker sentences are not move questions',()=>{
- for(const t of ['$NVDA','how much is $NVDA?','I think $NVDA moved a lot','`how much has $NVDA moved`','https://x/how-much-has/$NVDA/moved','paljonko $NVDA maksaa?','how much have $NVDA and $AMD moved today?','how much has NVDA moved today?','moved $NVDA today'])
+ for(const t of ['$NVDA','how much is $NVDA?','I think $NVDA moved a lot','`how much has $NVDA moved`','https://x/how-much-has/$NVDA/moved','paljonko $NVDA maksaa?','how much has NVDA moved today?','$NVDA todayish','$NVDA tänäänkin','$NVDA is back','how much have $NVDA and $AMD moved?'])
   assert.deepEqual(moveQuestionTickers(t),[],t);
 });
 const now=Date.parse('2026-11-27T18:00:00Z');
 const base={symbol:'NVDA',name:'Nvidia',price:102.31,previousClose:100,currency:'USD',asOf:new Date(now).toISOString(),source:'Finnhub',fixture:false,priceKind:'us-quote',history:[]};
+test('two tickers in one today sentence both get the move',()=>assert.deepEqual(moveQuestionTickers('$NVDA and $AMD today?'),['NVDA','AMD']));
 test('move question card always states the move; plain cashtag does not; no extra lookup',async()=>{
  for(const [text,expect] of [['how much has $NVDA moved today?',true],['$NVDA',false]]){
   const posts=[];let lookups=0;
