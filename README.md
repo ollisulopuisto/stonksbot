@@ -53,9 +53,11 @@ but its PNG upload fails, retry can duplicate the card. No delivery guarantee.
 Implement `lookup(symbol)` returning null or `{symbol, name, price, currency,
 asOf, source, fixture, history: [{date, close}]}`. Prices must be finite and
 nonnegative, currency a three-letter code, history sorted with unique dates.
-A non-fixture current quote older than 15 minutes is labelled stale; future
+A non-fixture current quote older than 15 minutes is labelled stale while its exchange is in
+its regular session (US 09:30-16:00 New York, Helsinki and Xetra from the market table, weekdays,
+no holiday feed); outside the session it is not. Future
 timestamps are labelled invalid. Alpha daily closes use a separate date-only label. This is a conservative display rule, not an
-exchange-hours freshness model. Invalid data produces no card.
+full exchange-hours freshness model. Invalid data produces no card.
 
 Code licenses do not grant market-data rights. Yahoo's unofficial APIs,
 Finnhub's sharing limits and Alpha Vantage's private/individual use and daily
@@ -160,7 +162,7 @@ Delete stored data if your data subscription ends, as Finnhub's terms require.
    SLACK_CHANNEL_IDS even when the ticker list is unset.
 4. `npm start` under that environment, then `$AAPL` in the allowed channel.
    Expect a channel-level card with Finnhub source/timestamp. Quotes cached 15 seconds;
-   market closures can leave older timestamps, flagged stale after 15 minutes.
+   market closures leave older timestamps, which are not flagged stale while the exchange is closed (#27).
    Finnhub supplies no free historical candles. With the history configuration
    above, Alpha Vantage supplies up to 100 raw daily closes for a separate chart.
    Keep `files:write` scope for this chart. Card and upload title identify Alpha

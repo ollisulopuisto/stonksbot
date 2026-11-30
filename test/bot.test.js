@@ -18,7 +18,8 @@ test('fixtures cannot be mistaken for current prices; source/date/range are pres
   assert.doesNotMatch(JSON.stringify(card), /Synthetic test data/);
   assert.match(card.text, /updated .* ago/);
   assert.doesNotMatch(JSON.stringify(card), /Close range/);
-  assert.match(buildCard({ ...q, fixture: false }, Date.parse(q.asOf) + 3600000).text, /STALE/);
+  assert.match(buildCard({ ...q, fixture: false }, Date.parse('2026-02-02T17:00:00Z')).text, /STALE/); // Monday, US session open
+  assert.doesNotMatch(buildCard({ ...q, fixture: false }, Date.parse(q.asOf) + 3600000).text, /STALE/); // just after the close
 });
 test('provider boundary rejects invalid prices, dates, unordered history and short history', async () => {
   const q = await provider.lookup('AAPL');

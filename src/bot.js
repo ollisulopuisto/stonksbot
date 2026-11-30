@@ -1,4 +1,4 @@
-import {marketSession} from './eodhd-symbols.js';
+import {marketSession,quoteSessionOpen} from './eodhd-symbols.js';
 import { requestedRange,chartForRange } from './chart-ranges.js';
 import { resolveName } from './name-lookup.js';
 import { chartPng } from './chart.js';
@@ -36,7 +36,7 @@ export function buildCard(quote, now = Date.now(), mood = {}, question = false, 
   const age=now-Date.parse(quote.asOf), daily=quote.priceKind==='daily-close';
   const delayed=quote.priceKind==='delayed-quote';
   const old=delayed&&age>3*86400000;
-  const stale=daily?oldDailyDate(quote.asOf,now):age>(delayed?65:15)*60000&&(!delayed||marketSession(now,quote.symbol));
+  const stale=daily?oldDailyDate(quote.asOf,now):age>(delayed?65:15)*60000&&(delayed?marketSession(now,quote.symbol):quoteSessionOpen(now,quote));
   const status=quote.fixture?'DEMO':age < -60000?'INVALID TIME':old?'OLD DATA':stale?'STALE':delayed?(marketSession(now,quote.symbol)?'delayed':'outside regular hours, delayed'):null;
   const ageText=daily?relativeAge(quote.asOf,now).replace('updated','daily close age'):relativeAge(quote.asOf,now);
   const result=quote.fixture?null:evaluateMood(quote,now,mood);
