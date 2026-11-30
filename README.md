@@ -296,6 +296,16 @@ space or comma. The recognized phrase must then end the question, with optional
 punctuation/whitespace. `?`, `!`, semicolon, newline and a period followed by
 whitespace/end separate questions; periods inside `BRK.B` are preserved.
 
+Move questions are a separate, looser intent: one cashtag plus a "how much"
+word (`how much`, `how far`, `paljonko`, `kuinka paljon`, `mikä on`) and a
+movement word (`moved`, `up`, `down`, `changed`, `liikkunut`, `noussut`, ...) in
+one short sentence, e.g. `how much has $NVDA moved today?`. The card then adds
+the day's move in plain words (`+2.31% today`), computed from the quote already
+fetched, or `daily close move` for daily-close data, or `move unavailable`.
+It is a statement of the quote, never a prediction. Failed Slack reactions are
+logged with Slack's error code only (for example `missing_scope`), never a raw
+payload.
+
 Price or other continuations do not match: `is $NVDA over 100?`,
 `is $AAPL back at 200 yet?`, `is $TSLA done reporting?`,
 `onko $NVDA ohi 100 dollarin?`, `is $NVDA back to normal?`,
