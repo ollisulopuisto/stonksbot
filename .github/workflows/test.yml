@@ -61,7 +61,7 @@ jobs:
           git archive --format=tar.gz --prefix="stonksbot-$v/" \
             -o "stonksbot-$v.tar.gz" HEAD \
             src data fixtures package.json package-lock.json README.md Dockerfile
-          tar -tzf "stonksbot-$v.tar.gz" | head -5
+          tar -tzf "stonksbot-$v.tar.gz" | sed -n 1,5p
       - name: Build and push image
         if: steps.version.outputs.publish == 'true'
         run: |

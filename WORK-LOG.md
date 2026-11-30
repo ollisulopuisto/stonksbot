@@ -468,3 +468,5 @@ Pull requests build the image and load src/bot.js inside it, without pushing.
 package.json and lock version 0.1.0 to 26.11.30.1. Public repo, so Actions and
 GHCR are free. Release job itself only runs on main: first real run is the
 merge of this PR. No deploy, no secrets in the image.
+
+Release job first run failed at Build tarball: pipefail plus `tar -tzf | head -5` exits 141 (SIGPIPE). Replaced head with sed -n 1,5p, which reads to the end. Nothing was published, no tag exists, so the same version 26.11.30.1 releases when this merges.
