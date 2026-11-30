@@ -296,6 +296,14 @@ space or comma. The recognized phrase must then end the question, with optional
 punctuation/whitespace. `?`, `!`, semicolon, newline and a period followed by
 whitespace/end separate questions; periods inside `BRK.B` are preserved.
 
+A cashtag with `today` or `tänään` in the same short sentence also asks for the
+day's move (`$NVDA today`, `miten $NVDA tänään`).
+
+Repeat posts: if the same channel, symbol and range was already posted in the
+last `STONKSBOT_REPEAT_WINDOW_MINUTES` (default 15, `0` turns it off), a new
+message skips the lookup, card and chart silently; the over/back reaction is
+still added. A different range, a mood question or a move question always posts.
+
 Move questions are a separate, looser intent: one cashtag plus a "how much"
 word (`how much`, `how far`, `paljonko`, `kuinka paljon`, `mikä on`) and a
 movement word (`moved`, `up`, `down`, `changed`, `liikkunut`, `noussut`, ...) in

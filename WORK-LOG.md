@@ -450,3 +450,11 @@ underscore only, otherwise "unknown") so a missing scope, missing channel
 membership or bad emoji name is distinguishable; no raw payload or token is
 logged. 200 tests, npm audit clean, demo run. No live Slack or market calls,
 no deploy, no merge.
+
+Issue #22: same channel, symbol and range within STONKSBOT_REPEAT_WINDOW_MINUTES
+(default 15, 0 = off) is skipped silently with no lookup, card or chart; the
+over/back reaction still goes on. Mood and move questions always post. Fixture
+quotes are never remembered. Issue #23 extension: a cashtag plus today or
+tänään in one short sentence is also a move question (owner decision 17:13; no
+ETF-theme triggers, so #21 is not planned). 213 tests, audit clean. No live
+calls, no deploy, no merge.
